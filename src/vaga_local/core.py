@@ -55,6 +55,10 @@ class Store:
             description TEXT NOT NULL, stage TEXT NOT NULL,
             discovered TEXT DEFAULT CURRENT_TIMESTAMP,
             seen TEXT DEFAULT CURRENT_TIMESTAMP)""")
+        # Additive migration: preserve every existing card and its stage.
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(jobs)")}
+        if "notes" not in columns:
+            self.db.execute("ALTER TABLE jobs ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
         self.db.commit()
 
     def add(self, job):
@@ -76,3 +80,14 @@ class Store:
             raise ValueError("Coluna inválida")
         with self.db:
             self.db.execute("UPDATE jobs SET stage=? WHERE url=?", (stage, url))
+
+    def save_notes(self, url, notes):
+        with self.db:
+            self.db.execute("UPDATE jobs SET notes=? WHERE url=?", (notes, url))
+
+    def export_json(self, path):
+        # Export cards only, never the search profile or credentials.
+        document = {"format": "vaga-local", "version": 1,
+                    "jobs": [dict(row) for row in self.rows()]}
+        Path(path).write_text(json.dumps(document, ensure_ascii=False, indent=2),
+                              encoding="utf-8")

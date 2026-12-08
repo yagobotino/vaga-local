@@ -4,7 +4,7 @@ import threading
 import time
 import tkinter as tk
 import webbrowser
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 
 from .collector import collect
 from .core import STAGES, Store, canonical_url, data_dir, load_profile, matches
@@ -60,6 +60,9 @@ class App:
                      state="readonly").pack(side="left")
         ttk.Button(actions, text="Mover selecionada", command=self.move).pack(side="left", padx=6)
         ttk.Button(actions, text="Abrir anúncio", command=self.open_link).pack(side="left")
+        ttk.Button(actions, text="Nova vaga", command=self.manual_job).pack(side="left", padx=6)
+        ttk.Button(actions, text="Notas", command=self.edit_notes).pack(side="left")
+        ttk.Button(actions, text="Exportar JSON", command=self.export).pack(side="left", padx=6)
         self.detail = tk.Text(root, height=7, wrap="word", state="disabled")
         self.detail.pack(fill="x", padx=12, pady=8)
         self.selected = None
@@ -75,6 +78,9 @@ class App:
             self.mapping[index].append(dict(job))
             self.lists[index].insert("end", f'{job["title"]} — {job["company"]}')
         self.selected = None
+        self.detail.config(state="normal")
+        self.detail.delete("1.0", "end")
+        self.detail.config(state="disabled")
 
     def select(self, index):
         selection = self.lists[index].curselection()
@@ -86,7 +92,8 @@ class App:
         self.selected = self.mapping[index][selection[0]]
         self.detail.config(state="normal")
         self.detail.delete("1.0", "end")
-        self.detail.insert("end", self.selected["url"] + "\n\n" + self.selected["description"])
+        self.detail.insert("end", self.selected["url"] + "\n\n" + self.selected["description"]
+                           + "\n\nNotas: " + self.selected["notes"])
         self.detail.config(state="disabled")
 
     def move(self):
@@ -97,6 +104,75 @@ class App:
     def open_link(self):
         if self.selected:
             webbrowser.open(canonical_url(self.selected["url"]))
+
+    def manual_job(self):
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Cadastrar vaga manualmente")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        fields = {}
+        for name, label in (("title", "Cargo *"), ("company", "Empresa *"),
+                            ("url", "Link HTTP/HTTPS *")):
+            ttk.Label(dialog, text=label).pack(anchor="w", padx=12, pady=(8, 0))
+            fields[name] = tk.StringVar()
+            ttk.Entry(dialog, textvariable=fields[name], width=65).pack(padx=12, fill="x")
+        ttk.Label(dialog, text="Descrição (opcional)").pack(anchor="w", padx=12, pady=(8, 0))
+        description = tk.Text(dialog, width=60, height=7)
+        description.pack(padx=12, pady=4)
+        def save():
+            job = {key: value.get().strip() for key, value in fields.items()}
+            job["description"] = description.get("1.0", "end-1c").strip()
+            if not all(job[key] for key in ("title", "company", "url")):
+                messagebox.showwarning("Campos obrigatórios", "Informe cargo, empresa e link.", parent=dialog)
+                return
+            try:
+                url = canonical_url(job["url"])
+                existing = any(row["url"] == url for row in self.store.rows())
+                if existing and not messagebox.askyesno(
+                        "Vaga existente", "Atualizar cargo e descrição? Coluna e notas serão preservadas.",
+                        parent=dialog):
+                    return
+                added = self.store.add(job)
+            except (ValueError, OSError) as exc:
+                messagebox.showerror("Cadastro inválido", str(exc), parent=dialog)
+                return
+            self.refresh()
+            self.status.set("Vaga cadastrada." if added else "Vaga atualizada, sem duplicação.")
+            dialog.destroy()
+        ttk.Button(dialog, text="Salvar", command=save).pack(pady=10)
+
+    def edit_notes(self):
+        if not self.selected:
+            messagebox.showinfo("Notas", "Selecione uma vaga primeiro.")
+            return
+        job = dict(self.selected)
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Notas — " + job["title"])
+        dialog.transient(self.root)
+        dialog.grab_set()
+        editor = tk.Text(dialog, width=65, height=14, wrap="word")
+        editor.pack(padx=12, pady=12)
+        editor.insert("1.0", job["notes"])
+        def save():
+            self.store.save_notes(job["url"], editor.get("1.0", "end-1c"))
+            self.refresh()
+            self.status.set("Notas salvas localmente.")
+            dialog.destroy()
+        ttk.Button(dialog, text="Salvar notas", command=save).pack(pady=8)
+
+    def export(self):
+        path = filedialog.asksaveasfilename(
+            title="Exportar kanban (inclui notas pessoais)",
+            defaultextension=".json", initialfile="vagas.json",
+            filetypes=[("JSON", "*.json")])
+        if not path:
+            return
+        try:
+            self.store.export_json(path)
+        except OSError as exc:
+            messagebox.showerror("Falha na exportação", str(exc))
+            return
+        self.status.set("Kanban exportado. Atenção: o arquivo inclui suas notas; compartilhe com cuidado.")
 
     def search(self):
         if time.monotonic() - self.last_search < 60:

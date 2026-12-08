@@ -9,6 +9,7 @@ kanban local. Sem IA, sem conta, sem Notion e sem servidor web.
 - Perfil configurável: busca, localização, remoto, termos obrigatórios/excluídos.
 - Coleta manual Indeed Brasil via JobSpy (até 20 resultados, últimos 7 dias).
 - Kanban com seis colunas; selecionar card e usar “Mover selecionada”.
+- Cadastro manual por link, notas locais e exportação JSON do kanban.
 - Descrição e link, persistência SQLite, deduplicação por URL sem rastreadores.
 - Reimportação preserva a coluna; erros não apagam o histórico.
 - Coleta em thread para não bloquear a janela; intervalo mínimo de um minuto.
@@ -49,8 +50,8 @@ segurança e incluir avisos de terceiros. Não há CI remota paga habilitada.
 - Validar coleta real no Brasil (nenhuma consulta de vagas foi disparada no desenvolvimento inicial).
 - Validar janela no Windows e build .exe.
 - Agendamento/monitoramento periódico ainda NÃO implementado.
-- Adicionar conectores de APIs públicas e cadastro manual por URL.
-- Adicionar salário/regime/senioridade, notas, backup/exportação e indicador de encerramento.
+- Adicionar conectores de APIs públicas e importação de backups.
+- Adicionar salário/regime/senioridade e indicador de encerramento.
 - Sem drag-and-drop nesta primeira versão; movimentação por botão.
 - Sem automação LinkedIn/Gupy, login ou candidaturas automáticas.
 - Bloqueios podem ocorrer: respeitar termos de cada fonte; sem contornar CAPTCHA ou bloqueios.
@@ -66,3 +67,10 @@ conectores devem manter falhas explícitas e nunca confundir bloqueio com zero v
 
 ## Licença
 MIT para o código próprio. Veja LICENSE e THIRD_PARTY_NOTICES.md.
+
+## Cadastro, notas e exportação
+Use **Nova vaga** para informar cargo, empresa e URL. Não acessamos o link para
+extrair conteúdo automaticamente. Se a URL já existe, a atualização exige
+confirmação e preserva notas e coluna. Selecione um card e use **Notas** para editar.
+**Exportar JSON** inclui todo o histórico, descrições e notas: revise antes de
+compartilhar. A exportação não inclui o perfil. Importação/restauração ainda pendente.
