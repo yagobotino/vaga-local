@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vaga-local"
+version = "0.1.0"
+description = "Local-first desktop job monitor with a Kanban board"
+requires-python = ">=3.11,<3.14"
+license = "MIT"
+dependencies = ["python-jobspy==1.5.0"]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.11,<7"]
+
+[project.scripts]
+vaga-local = "vaga_local.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
